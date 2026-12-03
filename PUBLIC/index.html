@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ingresar - Capacitaciones CERTUS</title>
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <!-- ####### FONDO AZUL DEL INICIO DE SESIÓN ####### -->
+  <div class="fondo-login">
+    <!-- ####### CAJA BLANCA DEL FORMULARIO ####### -->
+    <form class="caja-login" id="form-login">
+      <span class="logo">CERTUS</span>
+      <h1>Capacitaciones docentes</h1>
+      <p class="subtitulo">Ingresa con tu correo institucional.</p>
+
+      <!-- ####### CAMPO: CORREO ####### -->
+      <label for="correo">Correo institucional</label>
+      <input type="email" id="correo" name="correo" placeholder="tucorreo@certus.edu.pe" required>
+
+      <!-- ####### CAMPO: CONTRASEÑA ####### -->
+      <label for="clave">Contraseña</label>
+      <input type="password" id="clave" name="clave" required>
+
+      <!-- ####### BOTÓN INGRESAR ####### -->
+      <button type="submit" class="boton" id="btn-ingresar">Ingresar</button>
+
+      <!-- ####### MENSAJES DE ERROR ####### -->
+      <p class="mensaje" id="mensaje"></p>
+    </form>
+  </div>
+  <script type="module" src="js/login.js"></script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Constancia - CERTUS</title>
+  <style>
+    /* ####### DISEÑO DE LA CONSTANCIA ####### */
+    /* Hoja: tipo de letra, borde doble azul y color del texto */
+    body { font-family: Georgia, serif; text-align: center; margin: 30px; padding: 50px 40px; border: 14px double #0b2a6b; color: #1e293b; }
+    /* Logo CERTUS (óvalo azul de arriba) */
+    .logo { display: inline-block; background: #0b2a6b; color: #fff; font: bold 22px Arial; padding: 10px 30px; border-radius: 30px; }
+    /* Título "CONSTANCIA DE CAPACITACIÓN" */
+    h1 { color: #0b2a6b; margin: 28px 0 10px; }
+    /* Nombre del docente y de la capacitación */
+    h2 { margin: 12px 0; color: #0b2a6b; }
+    /* Botón "Guardar como PDF" */
+    button { margin-top: 30px; padding: 10px 24px; background: #0b2a6b; color: #fff; border: none; border-radius: 8px; cursor: pointer; }
+    /* Al imprimir, el botón no sale en el papel */
+    @media print { button { display: none; } }
+  </style>
+</head>
+<body>
+  <p id="estado">Cargando constancia…</p>
+  <script type="module" src="js/constancia.js"></script>
+</body>
+</html>

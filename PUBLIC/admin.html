@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Panel del administrador - CERTUS</title>
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <!-- El contenido lo dibuja js/admin.js con los datos de Firebase -->
+  <div class="contenedor" id="app"></div>
+
+  <!-- ####### VENTANA "VER DETALLE" (se llena con los datos de la fila elegida) ####### -->
+  <div class="modal-fondo" id="modal" onclick="if (event.target === this) { cerrarDetalle(); }">
+    <div class="modal">
+      <button type="button" class="modal-cerrar" onclick="cerrarDetalle()" aria-label="Cerrar"><svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      <div class="modal-docente"><span class="avatar" id="m-iniciales"></span><div><h3 id="m-docente"></h3><small>Docente</small></div></div>
+      <p class="modal-cap" id="m-cap"></p>
+      <div class="modal-prog"><div class="barra"><div id="m-barra" style="width:0%"></div></div><strong id="m-avance"></strong></div>
+      <span class="pill" id="m-estado"></span>
+      <dl class="modal-datos">
+        <div><dt>Duración</dt><dd id="m-horas"></dd></div>
+        <div><dt>Asignada el</dt><dd id="m-asignada"></dd></div>
+        <div><dt>Fecha límite</dt><dd id="m-limite"></dd></div>
+        <div><dt>Tiempo restante</dt><dd id="m-tiempo"></dd></div>
+        <div><dt>Completada el</dt><dd id="m-entrega"></dd></div>
+      </dl>
+    </div>
+  </div>
+
+  <script src="js/menu.js"></script>
+  <script type="module" src="js/admin.js"></script>
+</body>
+</html>
