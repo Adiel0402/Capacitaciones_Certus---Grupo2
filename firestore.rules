@@ -1,0 +1,104 @@
+rules_version = '2';
+
+// ####### REGLAS DE SEGURIDAD DE FIRESTORE #######
+// Hacen el trabajo de "exigirRol()" del proyecto PHP, pero en el servidor de Google:
+// aunque alguien abra la consola del navegador, solo puede hacer lo que estas reglas permiten.
+//  - Solo cuentas @certus.edu.pe.
+//  - El DOCENTE solo ve y avanza SUS capacitaciones (de 25 en 25, esperando 10 segundos) y crea SU constancia al llegar al 100 %.
+//  - El GESTOR (rol "administrador") ve todo, crea/edita capacitaciones y asigna con fecha límite.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Funciones ----------
+    function conSesion() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && request.auth.token.email.matches('.*@certus[.]edu[.]pe');
+    }
+    function perfilActual() {
+      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
+    }
+    function esAdmin() {
+      return conSesion()
+        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))
+        && perfilActual().rol == 'administrador';
+    }
+    function esDocente() {
+      return conSesion()
+        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))
+        && perfilActual().rol == 'docente';
+    }
+
+    // ---------- USUARIOS ----------
+    // Cada persona crea SU propio perfil una sola vez (lo hace la herramienta cargar-datos.html).
+    // Solo el correo gestor@certus.edu.pe puede crearse como administrador. Si cambias ese correo, cámbialo aquí también.
+    match /usuarios/{uid} {
+      allow get: if conSesion() && (request.auth.uid == uid || esAdmin());
+      allow list: if esAdmin();
+      allow create: if conSesion()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['nombres', 'apellidos', 'correo', 'rol'])
+        && request.resource.data.correo == request.auth.token.email
+        && (request.resource.data.rol == 'docente'
+            || (request.resource.data.rol == 'administrador' && request.auth.token.email == 'gestor@certus.edu.pe'));
+    }
+
+    // ---------- CAPACITACIONES ----------
+    match /capacitaciones/{id} {
+      allow read: if conSesion();
+      allow create, update: if esAdmin()
+        && request.resource.data.keys().hasOnly(['nombre', 'descripcion', 'horas', 'activa'])
+        && request.resource.data.nombre is string
+        && request.resource.data.horas is int
+        && request.resource.data.horas > 0;
+    }
+
+    // ---------- INSCRIPCIONES (docente + capacitación, con avance y fecha límite) ----------
+    // El id del documento es "uid_idCapacitacion": así no se puede asignar dos veces lo mismo.
+    match /inscripciones/{id} {
+      allow get: if conSesion() && (esAdmin() || resource == null || resource.data.uidUsuario == request.auth.uid);
+      allow list: if conSesion() && (esAdmin() || resource.data.uidUsuario == request.auth.uid);
+
+      // El gestor asigna: siempre en 0 %, con fecha límite
+      allow create: if esAdmin()
+        && request.resource.data.keys().hasOnly(['uidUsuario', 'idCapacitacion', 'avance', 'fechaAsignacion', 'fechaLimite', 'ultimoAvance'])
+        && request.resource.data.avance == 0
+        && id == request.resource.data.uidUsuario + '_' + request.resource.data.idCapacitacion;
+
+      // El gestor solo puede cambiar la fecha límite (nunca borra el avance)
+      allow update: if esAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fechaLimite']);
+
+      // El docente solo sube SU avance: +25 (tope 100) y esperando 10 segundos desde el último avance
+      allow update: if esDocente()
+        && resource.data.uidUsuario == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avance', 'ultimoAvance'])
+        && resource.data.avance < 100
+        && request.resource.data.avance == (resource.data.avance + 25 > 100 ? 100 : resource.data.avance + 25)
+        && request.resource.data.ultimoAvance == request.time
+        && (resource.data.get('ultimoAvance', null) == null
+            || request.time > resource.data.ultimoAvance + duration.value(10, 's'));
+    }
+
+    // ---------- CONSTANCIAS (solo se crean cuando la inscripción llega al 100 %) ----------
+    match /constancias/{id} {
+      allow get: if conSesion() && (esAdmin() || resource == null || resource.data.uidUsuario == request.auth.uid);
+      allow list: if conSesion() && (esAdmin() || resource.data.uidUsuario == request.auth.uid);
+      allow create: if esDocente()
+        && request.resource.data.keys().hasOnly(['idInscripcion', 'uidUsuario', 'idCapacitacion', 'codigo', 'fechaEmision'])
+        && request.resource.data.uidUsuario == request.auth.uid
+        && request.resource.data.idInscripcion == id
+        && getAfter(/databases/$(database)/documents/inscripciones/$(id)).data.avance == 100
+        && getAfter(/databases/$(database)/documents/inscripciones/$(id)).data.uidUsuario == request.auth.uid;
+    }
+
+    // ---------- CONTADOR DE CONSTANCIAS (para el código CERT-2026-00001) ----------
+    match /config/contador {
+      allow get: if conSesion();
+      allow create: if esAdmin() || (esDocente() && request.resource.data.constancias == 1);
+      allow update: if esDocente()
+        && request.resource.data.keys().hasOnly(['constancias'])
+        && request.resource.data.constancias == resource.data.constancias + 1;
+    }
+  }
+}
