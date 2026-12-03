@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cargar datos de ejemplo - CERTUS</title>
+  <link rel="stylesheet" href="../public/css/estilos.css">
+  <style>
+    #registro { text-align: left; font-size: 14px; line-height: 1.7; margin-top: 14px; max-height: 320px; overflow: auto; }
+    #registro p { margin: 0; } #registro .mal { color: #dc2626; } #registro .bien { color: #16a34a; }
+  </style>
+</head>
+<body>
+  <!-- ####### HERRAMIENTA DE UNA SOLA VEZ (equivale a base-de-datos/cargar_datos.php) ####### -->
+  <!-- NO está dentro de la carpeta "public", así que NO se publica en Internet. Se abre solo en tu computadora. -->
+  <div class="fondo-login">
+    <div class="caja-login" style="max-width:520px">
+      <span class="logo">CERTUS</span>
+      <h1>Cargar datos de ejemplo</h1>
+      <p class="subtitulo">Crea en Firebase las cuentas de ejemplo, las 6 capacitaciones y sus asignaciones con fecha límite (todas en 0 %). Se ejecuta UNA sola vez.</p>
+      <button type="button" class="boton" id="btn-cargar">Cargar datos</button>
+      <div id="registro"></div>
+    </div>
+  </div>
+  <script type="module">
+    import {
+      auth, db, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut,
+      doc, collection, getDoc, getDocs, setDoc
+    } from "../public/js/firebase.js";
+    import { hoy, sumarDias } from "../public/js/comun.js";
+
+    // ####### CONTRASEÑA DE LAS CUENTAS DE EJEMPLO #######
+    // Firebase exige mínimo 6 caracteres (por eso ya no sirve "1234"). Cámbiala aquí si quieres otra.
+    const CLAVE = "Certus2026";
+
+    // ####### USUARIOS (nombres, apellidos, correo y rol de cada cuenta) #######
+    // Los docentes van primero y el gestor al final: así el gestor puede escribir las asignaciones.
+    const DOCENTES = [
+      ["Jayden", "Chunga", "77118184@certus.edu.pe"],     // DOCENTE principal (correo actualizado)
+      ["María", "Torres", "maria.torres@certus.edu.pe"],
+      ["Luis", "Ramos", "luis.ramos@certus.edu.pe"],
+      ["Carla", "Vega", "carla.vega@certus.edu.pe"],
+      ["Pedro", "Salas", "pedro.salas@certus.edu.pe"]
+    ];
+    const GESTOR = ["Ana", "López", "gestor@certus.edu.pe"];   // GESTOR (administrador)
+
+    // ####### CAPACITACIONES (las 6 del informe: nombre, descripción, horas) #######
+    const CAPACITACIONES = [
+      ["Planificación de clases y sesiones de aprendizaje", "Organizar los temas, el tiempo y las actividades de cada clase.", 20],
+      ["Evaluación y retroalimentación de estudiantes", "Evaluar con criterios claros y dar comentarios que ayuden a mejorar.", 16],
+      ["Herramientas digitales para la enseñanza", "Usar plataformas y recursos digitales para clases más dinámicas.", 18],
+      ["Inteligencia artificial aplicada a la docencia", "Uso responsable de la IA para preparar materiales y apoyar el aprendizaje.", 20],
+      ["Metodologías activas y aprendizaje por proyectos", "Hacer que los estudiantes aprendan haciendo proyectos reales.", 24],
+      ["Protección de datos y seguridad digital", "Cuidar la información de los estudiantes y evitar riesgos en internet.", 12]
+    ];
+
+    // ####### CAMBIO SC-01 · RF10 · FECHA LÍMITE DE EJEMPLO #######
+    // Días desde hoy hasta la fecha límite de cada capacitación (número = id de la capacitación).
+    // Hay variedad para que se vean los avisos: 3 = "por vencer", -2 = "venció hace 2 días".
+    const DIAS_LIMITE = { 1: 3, 2: 10, 3: 20, 4: 30, 5: 45, 6: -2 };
+
+    const registro = document.getElementById("registro");
+    function log(texto, clase) { const p = document.createElement("p"); p.textContent = texto; if (clase) p.className = clase; registro.appendChild(p); }
+
+    // Crea la cuenta; si ya existía (por haber cargado antes), solo inicia sesión con ella
+    async function entrar(correo) {
+      try { return (await createUserWithEmailAndPassword(auth, correo, CLAVE)).user; }
+      catch (error) {
+        if (error.code === "auth/email-already-in-use") { return (await signInWithEmailAndPassword(auth, correo, CLAVE)).user; }
+        throw error;
+      }
+    }
+    // Guarda el perfil de la cuenta con la sesión de ESA cuenta (solo si todavía no existe)
+    async function crearPerfil(usuario, nombres, apellidos, correo, rol) {
+      const ref = doc(db, "usuarios", usuario.uid);
+      if (!(await getDoc(ref)).exists()) { await setDoc(ref, { nombres, apellidos, correo, rol }); }
+    }
+
+    document.getElementById("btn-cargar").addEventListener("click", async function () {
+      this.disabled = true; registro.innerHTML = "";
+      try {
+        const uids = [];
+        for (const [nombres, apellidos, correo] of DOCENTES) {
+          const u = await entrar(correo); await crearPerfil(u, nombres, apellidos, correo, "docente");
+          uids.push(u.uid); log("Docente listo: " + correo, "bien");
+        }
+        const g = await entrar(GESTOR[2]); await crearPerfil(g, GESTOR[0], GESTOR[1], GESTOR[2], "administrador");
+        log("Gestor listo: " + GESTOR[2], "bien");
+
+        // Ahora la sesión es la del gestor. Si ya hay capacitaciones, no se vuelve a cargar (evita borrar avances)
+        if (!(await getDocs(collection(db, "capacitaciones"))).empty) {
+          log("Los datos ya fueron cargados.", "bien");
+        } else {
+          for (let i = 0; i < CAPACITACIONES.length; i++) {
+            const [nombre, descripcion, horas] = CAPACITACIONES[i];
+            await setDoc(doc(db, "capacitaciones", String(i + 1)), { nombre, descripcion, horas, activa: true });
+          }
+          log("6 capacitaciones creadas.", "bien");
+          await setDoc(doc(db, "config", "contador"), { constancias: 0 });
+          // ####### ASIGNACIÓN INICIAL: todos los docentes con TODAS las capacitaciones en 0 % #######
+          for (const uid of uids) {
+            for (let cap = 1; cap <= 6; cap++) {
+              await setDoc(doc(db, "inscripciones", uid + "_" + cap), {
+                uidUsuario: uid, idCapacitacion: String(cap), avance: 0, fechaAsignacion: hoy(),
+                fechaLimite: sumarDias(hoy(), DIAS_LIMITE[cap]), ultimoAvance: null
+              });
+            }
+          }
+          log("Asignaciones creadas (30 en total, todas en 0 %).", "bien");
+          // OJO: aquí NO se crean constancias. Se crean solas cuando un docente llega al 100 %.
+        }
+        await signOut(auth);
+        log("Listo. Ya puedes entrar a la página con las cuentas de ejemplo.", "bien");
+      } catch (error) {
+        console.error(error);
+        log("Error: " + (error.code || error.message), "mal");
+        if (error.code === "permission-denied") { log("Publica primero las reglas: firebase deploy --only firestore:rules", "mal"); }
+        if (error.code === "auth/operation-not-allowed") { log("Activa 'Correo electrónico/contraseña' en Authentication > Método de acceso.", "mal"); }
+        this.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
